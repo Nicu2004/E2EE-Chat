@@ -1,0 +1,19 @@
+Releu pornit pe portul 8765. Oprire: Ctrl+C
+[RELEU] conectat Ana
+[RELEU] conectat Dan
+[RELEU] pachet HS retransmis; 32 octeti
+[RELEU] pachet HS retransmis; 209 octeti
+[RELEU] pachet HS retransmis; 177 octeti
+[RELEU] pachet criptat retransmis; 62 octeti
+[RELEU] deconectat Ana
+[RELEU] deconectat Dan
+[RELEU] conectat Ana
+[RELEU] conectat Dan
+[RELEU] pachet HS retransmis; 32 octeti
+[RELEU] pachet HS retransmis; 209 octeti
+[RELEU] pachet HS retransmis; 177 octeti
+[RELEU] pachet criptat retransmis; 36 octeti
+[RELEU] conexiune inchisa: Connection reset
+[RELEU] deconectat Ana
+[RELEU] conexiune inchisa: Connection reset
+[RELEU] deconectat Dan
