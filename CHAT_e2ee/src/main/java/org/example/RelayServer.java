@@ -10,11 +10,14 @@ import java.net.SocketException;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 public final class RelayServer implements AutoCloseable {
     private final int port;
     private final Map<String, Peer> peers = new ConcurrentHashMap<>();
+    private final Map<String, Set<String>> groups = new ConcurrentHashMap<>();
+
     private volatile ServerSocket serverSocket;
 
     public RelayServer(int port) { this.port = port; }
@@ -98,7 +101,14 @@ public final class RelayServer implements AutoCloseable {
                         recipient.send(line);
                         System.out.println("[RELEU] pachet criptat retransmis; " + ciphertext.length + " octeti");
                     }
-                } else {
+                }else if("JOIN".equals(header[0]))
+                {
+                    handleJoin(id, fields(line, 2)[1]);
+                }
+                else if ("LEAVE".equals(header[0])) {
+                    handleLeave(id, fields(line, 2)[1]);
+                }
+                else {
                     throw new IOException("Tip de pachet necunoscut");
                 }
             }
@@ -110,6 +120,19 @@ public final class RelayServer implements AutoCloseable {
                 System.out.println("[RELEU] deconectat " + id);
             }
         }
+    }
+
+    private void handleLeave(String id, String group) {
+        groups.computeIfPresent(group, (g, membri)->
+        {
+            membri.remove(id);
+            return membri.isEmpty()?null:membri;
+        });
+    }
+
+    private void handleJoin(String id, String group)throws IOException {
+
+        groups.computeIfAbsent(group, g -> ConcurrentHashMap.newKeySet()).add(id);
     }
 
     private static String[] fields(String line, int count) throws IOException {

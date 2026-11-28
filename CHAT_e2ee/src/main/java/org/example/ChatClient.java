@@ -37,6 +37,8 @@ public final class ChatClient {
     private final int port;
     private final String id;
     private final Map<String, PeerSession> sessions = new ConcurrentHashMap<>();
+    private final Map<String, Set<String>> groupMembers =new ConcurrentHashMap<>();
+    private volatile String currentGroup;
     private final Object writeLock = new Object();
     private PrintWriter out;
     private DHState noiseIdentity;
@@ -106,12 +108,25 @@ public final class ChatClient {
                 } else if (fields.length == 2 && "LEFT".equals(fields[0])) {
                     destroySession(sessions.remove(fields[1]));
                     System.out.println("[INFO] Participantul " + fields[1] + " s-a deconectat.");
+                } else if (fields.length ==3 &&"MEMBER".equals(fields[0])) {
+                    handleMemberJoin(fields[1], fields[2]);
+                } else if (fields.length ==4 && "GONE".equals(fields[0])) {
+                    handleMemberGone(fields[1], fields[2]);
                 }
             }
         } catch (IOException e) {
             System.out.println("Conexiunea cu serverul s-a inchis.");
         }
     }
+
+    private void handleMemberJoin(String field1, String field2) {
+
+    }
+
+    private void handleMemberGone(String field1, String field2) {
+
+    }
+
 
     private void handleHandshake(String[] fields) {
         String peerId = fields[1];
