@@ -107,14 +107,14 @@ class ChatClientTest {
                 assertEquals("Dan", encryptedMessage[2]);
                 byte[] ciphertext = Base64.getDecoder().decode(encryptedMessage[3]);
                 byte[] plaintext = new byte[ciphertext.length];
-                byte[] associatedData = "CHAT_e2ee_MSG_v1\tAna\tDan".getBytes(StandardCharsets.UTF_8);
+                byte[] associatedData = "CHAT_e2ee_MSG_v1\tAna\tDan\t".getBytes(StandardCharsets.UTF_8);
                 int plaintextLength = transport.getReceiver().decryptWithAd(
                         associatedData, ciphertext, 0, plaintext, 0, ciphertext.length);
                 assertEquals("Ana: salut", new String(plaintext, 0, plaintextLength, StandardCharsets.UTF_8));
 
                 byte[] reply = "Dan: salut".getBytes(StandardCharsets.UTF_8);
                 byte[] replyCiphertext = new byte[reply.length + transport.getSender().getMACLength()];
-                byte[] replyAd = "CHAT_e2ee_MSG_v1\tDan\tAna".getBytes(StandardCharsets.UTF_8);
+                byte[] replyAd = "CHAT_e2ee_MSG_v1\tDan\tAna\t".getBytes(StandardCharsets.UTF_8);
                 int replyLength = transport.getSender().encryptWithAd(
                         replyAd, reply, 0, replyCiphertext, 0, reply.length);
                 peerOutput.println("MSG\tDan\tAna\t" + Base64.getEncoder().encodeToString(

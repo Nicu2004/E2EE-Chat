@@ -418,7 +418,9 @@ public final class ChatClient {
     }
 
     private static byte[] messageAd(String from, String to, String currentGroup) {
-        return ("CHAT_e2ee_MSG_v1\t" + from + "\t" + currentGroup).getBytes(StandardCharsets.UTF_8);
+        String group = currentGroup == null ? "" : currentGroup;
+        return ("CHAT_e2ee_MSG_v1\t" + from + "\t" + to + "\t" + group)
+                .getBytes(StandardCharsets.UTF_8);
     }
 
     private void send(String line) {
