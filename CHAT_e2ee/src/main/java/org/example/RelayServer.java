@@ -4,7 +4,6 @@ import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.io.PrintWriter;
-import java.net.IDN;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.net.SocketException;
@@ -93,18 +92,31 @@ public final class RelayServer implements AutoCloseable {
                         System.out.println("[RELEU] pachet HS retransmis; " + handshakeMessage.length + " octeti");
                     }
                 } else if ("MSG".equals(header[0])) {
-                    String[] packet = fields(line, 5);
+                    String[] packet = fields(line, 4);
                     if (!id.equals(packet[1])) throw new IOException("Expeditor MSG nevalid");
                     if (id.equals(packet[2])) continue;
 
-                    byte[] ciphertext = Base64.getDecoder().decode(packet[4]);
+                    byte[] ciphertext = Base64.getDecoder().decode(packet[3]);
                     if (ciphertext.length < 16 || ciphertext.length > 65_535) continue;
                     Peer recipient = peers.get(packet[2]);
                     if (recipient != null) {
                         recipient.send(line);
                         System.out.println("[RELEU] pachet criptat retransmis; " + ciphertext.length + " octeti");
                     }
-                }else if("JOIN".equals(header[0]))
+                } else if ("GMSG".equals(header[0])) {
+                String[] packet = fields(line, 5);
+                if (!id.equals(packet[1])) throw new IOException("Expeditor GMSG nevalid");
+                if (id.equals(packet[2])) continue;
+
+                byte[] ciphertext = Base64.getDecoder().decode(packet[4]);
+                if (ciphertext.length < 16 || ciphertext.length > 65_535) continue;
+                Peer recipient = peers.get(packet[2]);
+                if (recipient != null) {
+                    recipient.send(line);
+                    System.out.println("[RELEU] pachet de grup retransmis; " + ciphertext.length + " octeti");
+                }
+            }
+                else if("JOIN".equals(header[0]))
                 {
                     handleJoin(id, fields(line, 2)[1]);
                 }
@@ -119,12 +131,17 @@ public final class RelayServer implements AutoCloseable {
             System.out.println("[RELEU] conexiune inchisa: " + e.getMessage());
         } finally {
             if (registered && id != null && peers.remove(id) != null) {
+                leaveAllGroups(id);
                 for (Peer peer : peers.values()) peer.send("LEFT\t" + id);
                 System.out.println("[RELEU] deconectat " + id);
             }
         }
     }
-
+    private void leaveAllGroups(String id) {
+        for (String group : groups.keySet()) {
+            handleLeave(id, group);
+        }
+    }
     private void handleLeave(String id, String group) {
         AtomicBoolean removed  = new AtomicBoolean();
         groups.computeIfPresent(group, (g, membri)->
@@ -145,18 +162,30 @@ public final class RelayServer implements AutoCloseable {
         }
     }
 
-    private void handleJoin(String id, String group)throws IOException {
-        if(!id.matches("[A-Za-z0-9]{1,32}")) {
-            System.out.println("nume invalid");
+    private void handleJoin(String id, String group) {
+        if (!group.matches("[A-Za-z0-9_]{1,32}")) {
+            System.out.println("[RELEU] nume de grup invalid de la " + id);
             return;
         }
-       boolean added = groups.computeIfAbsent(group, g -> ConcurrentHashMap.newKeySet()).add(id);
 
-        if(!added)
-        {
-            System.out.println("Already added");
-            return;
+        Set<String> membri = groups.computeIfAbsent(group, g -> ConcurrentHashMap.newKeySet());
+        if (!membri.add(id)) {
+            return;                          // era deja in grup: fara notificari duble
         }
+
+        Peer nou = peers.get(id);
+        for (String membru : membri) {
+            if (membru.equals(id)) continue; // pe el insusi il sarim
+
+            Peer old = peers.get(membru);
+            if (old != null) {
+                old.send("MEMBER\t" + group + "\t" + id);   // vechiului: a intrat <id>
+            }
+            if (nou != null) {
+                nou.send("MEMBER\t" + group + "\t" + membru); // noului: <membru> era deja aici
+            }
+        }
+        System.out.println("[RELEU] " + id + " a intrat in grupul " + group);
     }
 
     private static String[] fields(String line, int count) throws IOException {
