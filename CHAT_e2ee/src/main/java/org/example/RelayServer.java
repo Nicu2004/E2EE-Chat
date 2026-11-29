@@ -12,6 +12,8 @@ import java.util.Base64;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicBoolean;
+
 
 public final class RelayServer implements AutoCloseable {
     private final int port;
@@ -123,11 +125,23 @@ public final class RelayServer implements AutoCloseable {
     }
 
     private void handleLeave(String id, String group) {
+        AtomicBoolean removed  = new AtomicBoolean();
         groups.computeIfPresent(group, (g, membri)->
         {
-            membri.remove(id);
+            removed.set(membri.remove(id));
             return membri.isEmpty()?null:membri;
         });
+        if(removed.get()){
+            Set<String>rest = groups.get(group);
+            if(rest!=null)
+            {
+                for(String member: rest)
+                {
+                    Peer p = peers.get(member);
+                    if(p!=null) p.send("GONE\t"+group+"\t"+id);
+                }
+            }
+        }
     }
 
     private void handleJoin(String id, String group)throws IOException {

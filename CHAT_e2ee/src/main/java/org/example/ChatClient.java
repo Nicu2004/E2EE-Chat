@@ -78,6 +78,25 @@ public final class ChatClient {
 
             String text;
             while ((text = console.readLine()) != null && !"/quit".equalsIgnoreCase(text)) {
+                if(text.startsWith("/join"))
+                {
+                    String group = text.substring("/join ".length()).trim();
+                    if (!group.matches("[A-Za-z0-9_]{1,32}")) throw new IOException("GRUP invalid");
+                    send("JOIN\t" + group);
+                    currentGroup = group;
+                }
+                else if(text.startsWith("/leave "))
+                {
+                    String group = text.substring("/leave ".length()).trim();
+                    send("LEAVE\t" + group);
+                    groupMembers.remove(group);
+                    if(group.matches(currentGroup))
+                        currentGroup = null;
+                }
+                else
+                {
+                    sendToGroup(text);
+                }
                 boolean sent = false;
                 for (Map.Entry<String, PeerSession> entry : sessions.entrySet()) {
                     if (sendChatMessage(entry.getKey(), entry.getValue(), text)) {
@@ -92,6 +111,23 @@ public final class ChatClient {
 
         receiver.join();
         System.out.println("Client inchis.");
+    }
+
+    private void sendToGroup(String text) {
+        String _new_currentGroup = currentGroup;
+        if(_new_currentGroup==null)
+            send("Intra in grup mai intai");
+        if(groupMembers.get(_new_currentGroup)==null)
+            send("Nu e nima pe grup");
+        for(String membru: groupMembers.get(_new_currentGroup))
+        {
+            PeerSession s = sessions.get(membru);
+            if(s!=null)
+                sendChatMessage(membru, s, text);
+            else {
+                System.out.println("handshake not finished");
+            }
+        }
     }
 
     private void receive(BufferedReader in) {
@@ -110,7 +146,7 @@ public final class ChatClient {
                     System.out.println("[INFO] Participantul " + fields[1] + " s-a deconectat.");
                 } else if (fields.length ==3 &&"MEMBER".equals(fields[0])) {
                     handleMemberJoin(fields[1], fields[2]);
-                } else if (fields.length ==4 && "GONE".equals(fields[0])) {
+                } else if (fields.length ==3 && "GONE".equals(fields[0])) {
                     handleMemberGone(fields[1], fields[2]);
                 }
             }
@@ -119,15 +155,22 @@ public final class ChatClient {
         }
     }
 
-    private void handleMemberJoin(String field1, String field2) {
-
+    private void handleMemberJoin(String group, String member) {
+       if(groupMembers.computeIfAbsent(group, g -> ConcurrentHashMap.newKeySet()).add(member)){
+           System.out.println("[Group " + group + "] " + member + " joined");
+       }
     }
 
-    private void handleMemberGone(String field1, String field2) {
+    private void handleMemberGone(String group, String member) {
+
+        if(groupMembers.get(group)!=null)
+        {
+            if(groupMembers.get(group).remove(member)) {
+                System.out.println("[Group " + group + "]" + member + " left");
+            }
+        }
 
     }
-
-
     private void handleHandshake(String[] fields) {
         String peerId = fields[1];
         if (!id.equals(fields[2])) {
@@ -283,7 +326,8 @@ public final class ChatClient {
     }
 
     private void sendEncrypted(String peerId, PeerSession session, byte[] plaintext) throws Exception {
-        byte[] ad = messageAd(id, peerId);
+        String group = currentGroup;
+        byte[] ad = messageAd(id, peerId, group);
         int macLength = session.transport.getSender().getMACLength();
         if (plaintext.length + macLength > MAX_CIPHERTEXT_LENGTH) {
             throw new IOException("Mesajul este prea mare pentru un singur pachet.");
@@ -291,7 +335,7 @@ public final class ChatClient {
         byte[] ciphertext = new byte[plaintext.length + macLength];
         int ciphertextLength = session.transport.getSender().encryptWithAd(
                 ad, plaintext, 0, ciphertext, 0, plaintext.length);
-        send("MSG\t" + id + "\t" + peerId + "\t"
+        send("MSG\t" + id + "\t" + peerId + "\t"+group+"\t"
                 + B64.encodeToString(Arrays.copyOf(ciphertext, ciphertextLength)));
         session.messagesSinceRekey++;
 
@@ -338,7 +382,7 @@ public final class ChatClient {
                 }
                 byte[] plaintext = new byte[ciphertext.length];
                 int plaintextLength = session.transport.getReceiver().decryptWithAd(
-                        messageAd(peerId, id), ciphertext, 0, plaintext, 0, ciphertext.length);
+                        messageAd(peerId, id, currentGroup), ciphertext, 0, plaintext, 0, ciphertext.length);
                 System.out.println(new String(plaintext, 0, plaintextLength, StandardCharsets.UTF_8));
                 session.messagesSinceRekey++;
                 if (session.messagesSinceRekey >= REKEY_AFTER_MESSAGES && id.compareTo(peerId) < 0) {
@@ -351,8 +395,8 @@ public final class ChatClient {
         }
     }
 
-    private static byte[] messageAd(String from, String to) {
-        return ("CHAT_e2ee_MSG_v1\t" + from + "\t" + to).getBytes(StandardCharsets.UTF_8);
+    private static byte[] messageAd(String from, String to, String currentGroup) {
+        return ("CHAT_e2ee_MSG_v1\t" + from + "\t" + currentGroup).getBytes(StandardCharsets.UTF_8);
     }
 
     private void send(String line) {
