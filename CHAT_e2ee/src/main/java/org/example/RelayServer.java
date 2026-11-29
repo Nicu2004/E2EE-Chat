@@ -120,9 +120,16 @@ public final class RelayServer implements AutoCloseable {
             System.out.println("[RELEU] conexiune inchisa: " + e.getMessage());
         } finally {
             if (registered && id != null && peers.remove(id) != null) {
+                leaveAllGroups(id);
                 for (Peer peer : peers.values()) peer.send("LEFT\t" + id);
                 System.out.println("[RELEU] deconectat " + id);
             }
+        }
+    }
+
+    private void leaveAllGroups(String id) {
+        for (String group : groups.keySet()) {
+            handleLeave(id, group);
         }
     }
 
@@ -146,18 +153,30 @@ public final class RelayServer implements AutoCloseable {
         }
     }
 
-    private void handleJoin(String id, String group)throws IOException {
-        if(!id.matches("[A-Za-z0-9]{1,32}")) {
-            System.out.println("nume invalid");
+    private void handleJoin(String id, String group) {
+        if (!group.matches("[A-Za-z0-9_]{1,32}")) {
+            System.out.println("[RELEU] nume de grup invalid de la " + id);
             return;
         }
-       boolean added = groups.computeIfAbsent(group, g -> ConcurrentHashMap.newKeySet()).add(id);
 
-        if(!added)
-        {
-            System.out.println("Already added");
+        Set<String> membri = groups.computeIfAbsent(group, g -> ConcurrentHashMap.newKeySet());
+        if (!membri.add(id)) {
             return;
         }
+
+        Peer newcomer = peers.get(id);
+        for (String member : membri) {
+            if (member.equals(id)) continue;
+
+            Peer existing = peers.get(member);
+            if (existing != null) {
+                existing.send("MEMBER\t" + group + "\t" + id);
+            }
+            if (newcomer != null) {
+                newcomer.send("MEMBER\t" + group + "\t" + member);
+            }
+        }
+        System.out.println("[RELEU] " + id + " a intrat in grupul " + group);
     }
 
     private static String[] fields(String line, int count) throws IOException {
