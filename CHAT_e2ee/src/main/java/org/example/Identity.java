@@ -19,7 +19,10 @@ public record Identity(String name, KeyPair keyPair) {
     private static final String regex = "[A-Za-z_]{1,32}";
     private static final Pattern p = Pattern.compile(regex);
 
-
+    byte[] noisePublicKey()
+    {
+        return this.noisePublicKey().clone();
+    }
     public static Identity loadOrStoreIdentity(String name, Path path) throws IOException, NoSuchAlgorithmException, InvalidKeySpecException {
 
 

@@ -10,22 +10,26 @@ import java.security.MessageDigest;
 import java.security.PrivateKey;
 import java.security.PublicKey;
 import java.security.Signature;
+import java.util.PrimitiveIterator;
 
 final class IdentityCertificate {
     private static final int MAGIC = 0x43454531;
     private static final int NOISE_KEY_LENGTH = 32;
     private static final int SIGNATURE_LENGTH = 64;
-
-    private final String name;
     private final byte[] noisePublicKey;
+    private final String name;
     private final byte[] signature;
+
 
     private IdentityCertificate(String name, byte[] noisePublicKey, byte[] signature) {
         this.name = name;
         this.noisePublicKey = noisePublicKey.clone();
         this.signature = signature.clone();
     }
-
+    byte[] noisePublicKey()
+    {
+        return this.noisePublicKey.clone();
+    }
     static IdentityCertificate issue(String name, byte[] noisePublicKey, PrivateKey caPrivateKey)
             throws GeneralSecurityException, IOException {
         validateName(name);
