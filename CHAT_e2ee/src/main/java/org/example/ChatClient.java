@@ -44,7 +44,7 @@ public final class ChatClient {
     private DHState noiseIdentity;
     private PublicKey authorityPublicKey;
     private byte[] identityCertificatePayload;
-
+    private record PendingMessage(String group, byte[] plaintext) {}
     public ChatClient(String name, String host, int port) {
         this.name = name;
         this.host = host;
@@ -117,7 +117,7 @@ public final class ChatClient {
     private void sendToPeers(String text) {
         boolean sent = false;
         for (Map.Entry<String, PeerSession> entry : sessions.entrySet()) {
-            if (sendChatMessage(entry.getKey(), entry.getValue(), text)) sent = true;
+            if (sendChatMessage(entry.getKey(), entry.getValue(), null, text)) sent = true;
         }
         if (!sent) {
             System.out.println("Nu exista un interlocutor cu certificat valid al autoritatii.");
@@ -127,7 +127,7 @@ public final class ChatClient {
     private void sendToGroup(String text) {
         String group = currentGroup;
         if (group == null) {
-            System.out.println("Nu esti intr-un grup. Trimite mesaj direct sau foloseste /join <grup>.");
+            System.out.println("Nu esti intr-un grup. Foloseste /join <grup>.");
             return;
         }
         Set<String> members = groupMembers.get(group);
@@ -135,14 +135,16 @@ public final class ChatClient {
             System.out.println("Grupul " + group + " nu are alti membri conectati.");
             return;
         }
+        boolean sent = false;
         for (String membru : members) {
             if (id.equals(membru)) continue;
             PeerSession s = sessions.get(membru);
-            if (s != null) {
-                sendChatMessage(membru, s, text);
-            } else {
-                System.out.println("Sesiunea Noise cu " + membru + " nu este pregatita.");
+            if (s != null && sendChatMessage(membru, s, group, text)) {
+                sent = true;
             }
+        }
+        if (!sent) {
+            System.out.println("Nu ai cui sa trimiti: handshake-ul cu membrii grupului nu e terminat.");
         }
     }
 
@@ -319,19 +321,19 @@ public final class ChatClient {
         return handshake;
     }
 
-    private boolean sendChatMessage(String peerId, PeerSession session, String text) {
+    private boolean sendChatMessage(String peerId, PeerSession session,String group, String text) {
         synchronized (session) {
             if (!session.trusted || session.transport == null) {
                 return false;
             }
             byte[] plaintext = (name + ": " + text).getBytes(StandardCharsets.UTF_8);
             if (session.handshake != null) {
-                session.pendingMessages.add(plaintext);
+                session.pendingMessages.add(new PendingMessage(group, plaintext));
                 System.out.println("[NOISE] Mesaj pus in coada pana se termina rotirea cheilor cu " + peerId + ".");
                 return true;
             }
             try {
-                sendEncrypted(peerId, session, plaintext);
+                sendEncrypted(peerId, session, plaintext, group);
                 return true;
             } catch (Exception e) {
                 String detail = e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName();
@@ -341,8 +343,7 @@ public final class ChatClient {
         }
     }
 
-    private void sendEncrypted(String peerId, PeerSession session, byte[] plaintext) throws Exception {
-        String group = currentGroup;
+    private void sendEncrypted(String peerId, PeerSession session, byte[] plaintext, String group) throws Exception {
         byte[] ad = messageAd(id, peerId, group);
         int macLength = session.transport.getSender().getMACLength();
         if (plaintext.length + macLength > MAX_CIPHERTEXT_LENGTH) {
@@ -376,7 +377,8 @@ public final class ChatClient {
 
     private void flushQueuedMessages(String peerId, PeerSession session) throws Exception {
         while (session.trusted && session.handshake == null && !session.pendingMessages.isEmpty()) {
-            sendEncrypted(peerId, session, session.pendingMessages.remove());
+            PendingMessage m = session.pendingMessages.remove();
+            sendEncrypted(peerId, session, m.plaintext, m.group());
         }
     }
 
@@ -483,7 +485,7 @@ public final class ChatClient {
         private boolean trusted;
         private IdentityCertificate remoteCertificate;
         private int messagesSinceRekey;
-        private final Queue<byte[]> pendingMessages = new ArrayDeque<>();
+        private final Queue<PendingMessage> pendingMessages = new ArrayDeque<>();
 
         private PeerSession(HandshakeState handshake) {
             this.handshake = handshake;
