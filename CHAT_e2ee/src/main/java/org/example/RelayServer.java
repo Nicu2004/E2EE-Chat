@@ -11,8 +11,10 @@ import java.net.SocketException;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import java.util.Map;
+import java.util.Queue;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 
@@ -20,7 +22,9 @@ public final class RelayServer implements AutoCloseable {
     private final int port;
     private final Map<String, Peer> peers = new ConcurrentHashMap<>();
     private final Map<String, Set<String>> groups = new ConcurrentHashMap<>();
-
+    private static final int MAX_OFFLINE = 100;
+    private final Map<String, String> certs = new ConcurrentHashMap<>();
+    private final Map<String, Queue<String>> offlineQueue = new ConcurrentHashMap<>();
     private volatile ServerSocket serverSocket;
 
     public RelayServer(int port) { this.port = port; }
@@ -74,12 +78,17 @@ public final class RelayServer implements AutoCloseable {
                     peer.send("PEER\t" + id);
                 }
             }
+            Queue<String>pending = offlineQueue.remove(id);
+            if(pending!=null)
+            {
+                for(String l:pending) newcomer.send(l);
+                System.out.println("[RELEU] " + pending.size() + " mesaje offline livrate lui " + id);
+            }
 
             String line;
             while ((line = in.readLine()) != null) {
                 String[] header = line.split("\\t", -1);
                 if (header.length == 0) throw new IOException("Pachet invalid");
-
                 if ("HS".equals(header[0])) {
                     String[] packet = fields(line, 4);
                     if (!id.equals(packet[1])) throw new IOException("Expeditor HS nevalid");
@@ -92,7 +101,55 @@ public final class RelayServer implements AutoCloseable {
                         recipient.send(line);
                         System.out.println("[RELEU] pachet HS retransmis; " + handshakeMessage.length + " octeti");
                     }
-                } else if ("MSG".equals(header[0])) {
+                }else if("PUBCERT".equals(header[0])) {
+                    String certB64 = fields(line,2)[1];
+                    IdentityCertificate cert = IdentityCertificate.decode(Base64.getDecoder().decode(certB64));
+                    if(!cert.name().equals(id))
+                    {
+                        throw new IOException("CERTOFOCATUL NNU ESTE VALID");
+                    }
+                    certs.put(id, certB64);
+                    System.out.println("[RELEU] certificat publicat pentru " + id);
+
+                }else if("GETCERT".equals(header[0])){
+                    String name = fields(line, 2)[1];
+                    String certB64 = certs.get(name);
+                    if(certB64!=null)
+                    {
+                        newcomer.send("CERT\t"+name+"\t"+certB64);
+                    }
+                    else
+                        newcomer.send("NOCERT\t"+name);
+                }
+                else if("OFF".equals(header[0]))
+                {
+                    String[] packet = fields(line, 4);
+                    if (!id.equals(packet[1])) throw new IOException("Expeditor OFF nevalid");
+                    if (id.equals(packet[2])) continue;
+
+                    byte[] ciphertext = Base64.getDecoder().decode(packet[3]);
+                    if (ciphertext.length < 16 || ciphertext.length > 65_535) continue;
+                    String to = packet[2];
+                    Peer recipient = peers.get(to);
+                    if (recipient != null) {
+                        recipient.send(line);
+                        System.out.println("[RELEU] pachet criptat retransmis; " + ciphertext.length + " octeti");
+                    }
+                    else if(certs.containsKey(to)) {
+                        Queue<String> queue = offlineQueue.computeIfAbsent(to, k->new ConcurrentLinkedQueue<>());
+                        if(queue.size()<MAX_OFFLINE)
+                        {
+                            queue.add(line);
+                            System.out.printf("Mesaj nou adaugate de %d pentru userrul %s", ciphertext.length, id);
+                        }
+                        else{
+                            System.out.println("[RELEU] coada offline plina pentru " + to + "; mesaj respins");
+                        }
+                    }
+                    else continue;
+                }
+                else if ("MSG".equals(header[0])) {
+
                     String[] packet = line.split("\\t", -1);
                     if (packet.length != 4 && packet.length != 5) throw new IOException("Pachet MSG invalid");
                     if (!id.equals(packet[1])) throw new IOException("Expeditor MSG nevalid");

@@ -1,9 +1,7 @@
 package org.example;
 
-import java.io.BufferedReader;
-import java.io.IOException;
-import java.io.InputStreamReader;
-import java.io.PrintWriter;
+import java.io.*;
+import java.lang.reflect.Array;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -11,19 +9,20 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.attribute.PosixFilePermission;
 import java.nio.file.attribute.PosixFilePermissions;
+import java.security.GeneralSecurityException;
+import java.security.NoSuchAlgorithmException;
 import java.security.PublicKey;
-import java.util.Arrays;
-import java.util.ArrayDeque;
-import java.util.Base64;
-import java.util.Queue;
-import java.util.Map;
-import java.util.Set;
+import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 import com.southernstorm.noise.protocol.CipherStatePair;
 import com.southernstorm.noise.protocol.DHState;
 import com.southernstorm.noise.protocol.Noise;
 import com.southernstorm.noise.protocol.HandshakeState;
+
+import javax.crypto.BadPaddingException;
+import javax.crypto.ShortBufferException;
 
 public final class ChatClient {
     private static final String NOISE_PROTOCOL = "Noise_XX_25519_AESGCM_SHA256";
@@ -44,6 +43,7 @@ public final class ChatClient {
     private DHState noiseIdentity;
     private PublicKey authorityPublicKey;
     private byte[] identityCertificatePayload;
+    private final Map<String, List<String>> pendingOffline = new ConcurrentHashMap<>();
     private record PendingMessage(String group, byte[] plaintext) {}
     public ChatClient(String name, String host, int port) {
         this.name = name;
@@ -70,6 +70,7 @@ public final class ChatClient {
             BufferedReader in = new BufferedReader(new InputStreamReader(socket.getInputStream(), StandardCharsets.UTF_8));
             out = new PrintWriter(socket.getOutputStream(), true, StandardCharsets.UTF_8);
             send("HELLO\t" + id);
+            send("PUBCERT\t" + B64.encodeToString(identityCertificatePayload));
             System.out.println("Conectat ca " + name + " (" + id + "). Asteapta alt participant; /quit inchide chatul.");
 
             receiver = new Thread(() -> receive(in), "chat-receiver");
@@ -101,7 +102,14 @@ public final class ChatClient {
                         continue;
                     }
                     PeerSession s = sessions.get(to);
-                    if (s == null || !sendChatMessage(to, s, null, parts[2])) {
+                    if(s==null)
+                    {
+                        pendingOffline.computeIfAbsent(to, k->new CopyOnWriteArrayList<>()).add(parts[2]);
+                        send("GETCERT\t"+to);
+                        System.out.println("[offline] "+ to+ "not connected, the messege is saved in a buffer");
+                        continue;
+                    }
+                    if (!sendChatMessage(to, s, null, parts[2])) {
                         System.out.println("Nu exista o sesiune verificata cu " + to + ".");
                     }
                     continue;
@@ -131,15 +139,6 @@ public final class ChatClient {
         System.out.println("Client inchis.");
     }
 
-    private void sendToPeers(String text) {
-        boolean sent = false;
-        for (Map.Entry<String, PeerSession> entry : sessions.entrySet()) {
-            if (sendChatMessage(entry.getKey(), entry.getValue(), null, text)) sent = true;
-        }
-        if (!sent) {
-            System.out.println("Nu exista un interlocutor cu certificat valid al autoritatii.");
-        }
-    }
 
     private void sendToGroup(String text) {
         String group = currentGroup;
@@ -184,11 +183,119 @@ public final class ChatClient {
                 } else if (fields.length ==3 && "GONE".equals(fields[0])) {
                     handleMemberGone(fields[1], fields[2]);
                 }
+                else if(fields.length==3 && "CERT".equals(fields[0]))
+                {
+                    handleCert(fields);
+                }
+                else if(fields.length==2 && "NOCERT".equals(fields[0]))
+                {
+                    pendingOffline.remove(fields[1]);
+                }
+                else if(fields.length== 4 && "OFF".equals(fields[0]))
+                {
+                    handleOffline(fields);
+                }
             }
-        } catch (IOException e) {
+        } catch (IOException | GeneralSecurityException e) {
             System.out.println("Conexiunea cu serverul s-a inchis.");
         }
     }
+
+    private void handleOffline(String[] fields) throws IOException, GeneralSecurityException {
+        if(!fields[2].equals(id))
+        {
+            System.out.println("Id not valid");
+            return;
+        }
+        HandshakeState hs = null;
+        try{
+             hs = new HandshakeState("Noise_X_25519_AESGCM_SHA256", HandshakeState.RESPONDER);
+            hs.getLocalKeyPair().copyFrom(noiseIdentity);
+            hs.start();
+
+            byte[] message = B64D.decode(fields[3]);
+            byte[] buffer = new byte[Noise.MAX_PACKET_LEN];
+            int len = hs.readMessage(message, 0, message.length, buffer, 0);
+            System.out.println("[DEBUG] payload offline: " + len + " octeti");
+            byte[] payload = Arrays.copyOf(buffer, len);
+            byte[] senderKey= new byte[hs.getRemotePublicKey().getPublicKeyLength()];
+            hs.getRemotePublicKey().getPublicKey(senderKey, 0);
+
+
+            ByteArrayInputStream bytes = new ByteArrayInputStream(payload);
+            String text;
+            byte[] certBytes;
+            try(DataInputStream data = new DataInputStream(bytes))
+            {
+                int cerLen = data.readInt();
+                if(cerLen<-0 || cerLen>1024) throw new IOException("certofocate lenght invalid");
+                certBytes = new byte[cerLen];
+                data.readFully(certBytes);
+                text = data.readUTF();
+            }
+            IdentityCertificate cert = IdentityCertificate.decode(certBytes);
+            if(!cert.verify(authorityPublicKey) || !cert.matches(fields[1], senderKey))
+            {
+                System.out.println("[EROARE] Mesaj offline de la " + fields[1] + " cu certificat invalid; respins.");
+                return;
+            }
+            System.out.println("[offline] "+text);
+        }catch (Exception e)
+        {
+            System.out.println("[EROARE] msj offline invalid de la " + fields[1]  + ": "
+                    + e.getClass().getSimpleName() + " - " + e.getMessage());
+        }finally {
+            if (hs != null) hs.destroy();
+        }
+
+
+    }
+    private void sendOffline(String to, IdentityCertificate cert, String text) throws IOException, NoSuchAlgorithmException, ShortBufferException {
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        try(DataOutputStream data =new DataOutputStream(bytes))
+        {
+            data.writeInt(identityCertificatePayload.length);
+            data.write(identityCertificatePayload);
+            data.writeUTF(name+": "+text);
+        }
+        byte[] payload = bytes.toByteArray();
+        HandshakeState hs = new HandshakeState("Noise_X_25519_AESGCM_SHA256", HandshakeState.INITIATOR);
+        try{
+            hs.getLocalKeyPair().copyFrom(noiseIdentity);
+            hs.getRemotePublicKey().setPublicKey(cert.noisePublicKey(), 0);
+            hs.start();
+            byte[] out =new byte[Noise.MAX_PACKET_LEN];
+            int n = hs.writeMessage(out, 0, payload, 0, payload.length);
+
+            send("OFF\t"+id+"\t"+to+"\t"+B64.encodeToString(Arrays.copyOf(out,n )));
+            System.out.println("[offline] Mesaj criptat trimis catre " + to + ".");
+
+        }
+        finally {
+            hs.destroy();
+        }
+    }
+    private void handleCert(String[] fields) throws IOException, GeneralSecurityException {
+        IdentityCertificate cert64 = IdentityCertificate.decode(Base64.getDecoder().decode(fields[2]));
+        if(!cert64.verify(authorityPublicKey))
+        {
+            System.out.println("authorityPublicKey not valid");
+            pendingOffline.remove(fields[1]);
+            return;
+        }
+        if(!cert64.name().equals(fields[1]))
+        {
+            System.out.println("name for the certificate not valid");
+            pendingOffline.remove(fields[1]);
+            return;
+        }
+        for(String text: pendingOffline.remove(fields[1]))
+        {
+            sendOffline(fields[1], cert64, text);
+        }
+    }
+
+
 
     private void handleMemberJoin(String group, String member) {
        if(groupMembers.computeIfAbsent(group, g -> ConcurrentHashMap.newKeySet()).add(member)){

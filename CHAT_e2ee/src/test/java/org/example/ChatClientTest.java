@@ -1,8 +1,5 @@
 package org.example;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-
 import com.southernstorm.noise.protocol.CipherStatePair;
 import com.southernstorm.noise.protocol.DHState;
 import com.southernstorm.noise.protocol.HandshakeState;
@@ -27,6 +24,8 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+
+import static org.junit.jupiter.api.Assertions.*;
 
 class ChatClientTest {
     private static final String NOISE_PROTOCOL = "Noise_XX_25519_AESGCM_SHA256";
@@ -67,6 +66,8 @@ class ChatClientTest {
                 PrintWriter peerOutput = new PrintWriter(peer.getOutputStream(), true, StandardCharsets.UTF_8);
 
                 assertEquals("HELLO\tAna", peerInput.readLine());
+                String anaCert = Base64.getEncoder().encodeToString(IdentityAuthority.loadCertificate("Ana").encode());
+                assertEquals("PUBCERT\t"+ anaCert, peerInput.readLine());
                 peerOutput.println("PEER\tDan");
                 String[] firstHandshake = readPacket(peerInput, "HS");
                 assertEquals("Ana", firstHandshake[1]);
