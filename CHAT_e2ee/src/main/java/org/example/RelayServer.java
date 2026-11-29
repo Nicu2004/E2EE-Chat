@@ -4,6 +4,7 @@ import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.io.PrintWriter;
+import java.net.IDN;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.net.SocketException;
@@ -92,11 +93,12 @@ public final class RelayServer implements AutoCloseable {
                         System.out.println("[RELEU] pachet HS retransmis; " + handshakeMessage.length + " octeti");
                     }
                 } else if ("MSG".equals(header[0])) {
-                    String[] packet = fields(line, 4);
+                    String[] packet = line.split("\\t", -1);
+                    if (packet.length != 4 && packet.length != 5) throw new IOException("Pachet MSG invalid");
                     if (!id.equals(packet[1])) throw new IOException("Expeditor MSG nevalid");
                     if (id.equals(packet[2])) continue;
 
-                    byte[] ciphertext = Base64.getDecoder().decode(packet[3]);
+                    byte[] ciphertext = Base64.getDecoder().decode(packet[packet.length - 1]);
                     if (ciphertext.length < 16 || ciphertext.length > 65_535) continue;
                     Peer recipient = peers.get(packet[2]);
                     if (recipient != null) {
@@ -145,8 +147,17 @@ public final class RelayServer implements AutoCloseable {
     }
 
     private void handleJoin(String id, String group)throws IOException {
+        if(!id.matches("[A-Za-z0-9]{1,32}")) {
+            System.out.println("nume invalid");
+            return;
+        }
+       boolean added = groups.computeIfAbsent(group, g -> ConcurrentHashMap.newKeySet()).add(id);
 
-        groups.computeIfAbsent(group, g -> ConcurrentHashMap.newKeySet()).add(id);
+        if(!added)
+        {
+            System.out.println("Already added");
+            return;
+        }
     }
 
     private static String[] fields(String line, int count) throws IOException {
