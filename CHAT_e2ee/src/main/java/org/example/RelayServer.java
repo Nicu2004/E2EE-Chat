@@ -120,12 +120,17 @@ public final class RelayServer implements AutoCloseable {
             System.out.println("[RELEU] conexiune inchisa: " + e.getMessage());
         } finally {
             if (registered && id != null && peers.remove(id) != null) {
+                leaveAllGroups(id);
                 for (Peer peer : peers.values()) peer.send("LEFT\t" + id);
                 System.out.println("[RELEU] deconectat " + id);
             }
         }
     }
-
+    private void leaveAllGroups(String id) {
+        for (String group : groups.keySet()) {
+            handleLeave(id, group);
+        }
+    }
     private void handleLeave(String id, String group) {
         AtomicBoolean removed  = new AtomicBoolean();
         groups.computeIfPresent(group, (g, membri)->
@@ -146,18 +151,25 @@ public final class RelayServer implements AutoCloseable {
         }
     }
 
-    private void handleJoin(String id, String group)throws IOException {
-        if(!id.matches("[A-Za-z0-9]{1,32}")) {
-            System.out.println("nume invalid");
+    private void handleJoin(String id, String group) {
+        if (!group.matches("[A-Za-z0-9_]{1,32}")) {
+            System.out.println("[RELEU] nume de grup invalid de la " + id);
             return;
         }
-       boolean added = groups.computeIfAbsent(group, g -> ConcurrentHashMap.newKeySet()).add(id);
 
-        if(!added)
-        {
-            System.out.println("Already added");
+        Set<String> membri = groups.computeIfAbsent(group, g -> ConcurrentHashMap.newKeySet());
+        if (!membri.add(id)) {
             return;
         }
+
+        Peer nou = peers.get(id);
+        for (String membru : membri) {
+            if (membru.equals(id)) continue;
+            Peer vechi = peers.get(membru);
+            if (vechi != null) vechi.send("MEMBER\t" + group + "\t" + id);
+            if (nou != null) nou.send("MEMBER\t" + group + "\t" + membru);
+        }
+        System.out.println("[RELEU] " + id + " a intrat in grupul " + group);
     }
 
     private static String[] fields(String line, int count) throws IOException {

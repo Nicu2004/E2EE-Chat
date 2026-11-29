@@ -89,6 +89,23 @@ public final class ChatClient {
                     System.out.println("Ai intrat in grupul " + group + ".");
                     continue;
                 }
+                if (text.startsWith("/msg ")) {
+                    String[] parts = text.split(" ", 3);          // ["/msg", "Ana", "salut ce faci"]
+                    if (parts.length < 3 || !parts[1].matches("[A-Za-z0-9_]{1,32}") || parts[2].isBlank()) {
+                        System.out.println("Folosire: /msg <nume> <text>");
+                        continue;
+                    }
+                    String to = parts[1];
+                    if (to.equals(id)) {
+                        System.out.println("Nu iti poti trimite mesaj tie insuti.");
+                        continue;
+                    }
+                    PeerSession s = sessions.get(to);
+                    if (s == null || !sendChatMessage(to, s, null, parts[2])) {
+                        System.out.println("Nu exista o sesiune verificata cu " + to + ".");
+                    }
+                    continue;
+                }
                 if (text.startsWith("/leave ")) {
                     String group = text.substring("/leave ".length()).trim();
                     if (!group.matches("[A-Za-z0-9_]{1,32}")) {
@@ -103,7 +120,7 @@ public final class ChatClient {
                 }
 
                 if (currentGroup == null) {
-                    sendToPeers(text);
+                    System.out.println("Nu esti intr-un grup. Foloseste /join <grup> sau /msg <nume> <text>.");
                 } else {
                     sendToGroup(text);
                 }
@@ -389,6 +406,13 @@ public final class ChatClient {
             return;
         }
         String group = fields.length == 5 ? fields[3] : null;
+        if (group != null) {
+            Set<String> membri = groupMembers.get(group);
+            if (membri == null || !membri.contains(peerId)) {
+                System.out.println("[EROARE] " + peerId + " nu e membru al grupului " + group + "; mesaj respins.");
+                return;
+            }
+        }
         String encodedCiphertext = fields[fields.length - 1];
         PeerSession session = sessions.get(peerId);
         if (session == null) {
@@ -407,7 +431,8 @@ public final class ChatClient {
                 byte[] plaintext = new byte[ciphertext.length];
                 int plaintextLength = session.transport.getReceiver().decryptWithAd(
                         messageAd(peerId, id, group), ciphertext, 0, plaintext, 0, ciphertext.length);
-                System.out.println(new String(plaintext, 0, plaintextLength, StandardCharsets.UTF_8));
+                String prefix = group == null?"[privat] " : "[" + group + "] ";
+                System.out.println(prefix+new String(plaintext, 0, plaintextLength, StandardCharsets.UTF_8));
                 session.messagesSinceRekey++;
                 if (session.messagesSinceRekey >= REKEY_AFTER_MESSAGES && id.compareTo(peerId) < 0) {
                     beginRekey(peerId, session);

@@ -99,7 +99,7 @@ class ChatClientTest {
                 responder.destroy();
 
                 assertTrue(awaitOutput(consoleOutput, "[IDENTITATE OK] Certificat CA valid pentru Dan"));
-                consoleWriter.write("salut\n".getBytes(StandardCharsets.UTF_8));
+                consoleWriter.write("/msg Dan salut\n".getBytes(StandardCharsets.UTF_8));
                 consoleWriter.flush();
 
                 String[] encryptedMessage = readPacket(peerInput, "MSG");
