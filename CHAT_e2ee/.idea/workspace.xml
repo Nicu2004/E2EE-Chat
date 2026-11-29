@@ -4,7 +4,11 @@
     <option name="autoReloadType" value="SELECTIVE" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="0ab96a05-38dd-4b80-b918-0332ee8fe77a" name="Changes" comment="" />
+    <list default="true" id="0ab96a05-38dd-4b80-b918-0332ee8fe77a" name="Changes" comment="">
+      <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/org/example/RelayServer.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/org/example/RelayServer.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/test/java/org/example/RelayServerTest.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/test/java/org/example/RelayServerTest.java" afterDir="false" />
+    </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
     <option name="HIGHLIGHT_NON_ACTIVE_CHANGELIST" value="false" />
@@ -22,61 +26,61 @@
   </component>
   <component name="NextEditCompletionFeaturesState">
     <decayedCancelled>
-      <entry key="MS100" value="1.5991808302794808" />
-      <entry key="MS500" value="3.939537368289646" />
-      <entry key="S2" value="5.348333028618269" />
-      <entry key="S5" value="5.725684925422483" />
-      <entry key="S10" value="5.870908050697856" />
-      <entry key="S30" value="7.2084174877439935" />
-      <entry key="S60" value="10.261944799697726" />
-      <entry key="M2" value="14.022426216440163" />
-      <entry key="M5" value="18.402515125194526" />
-      <entry key="M10" value="23.686503988031905" />
-      <entry key="M15" value="30.442706845211628" />
-      <entry key="M30" value="58.568565782549264" />
-      <entry key="H1" value="121.2975880415584" />
-      <entry key="H2" value="205.27471580057843" />
-      <entry key="H4" value="291.9611675585607" />
-      <entry key="D1" value="650.9134055059365" />
-      <entry key="W1" value="861.9008486426833" />
+      <entry key="MS100" value="2.6615387042167556E-49" />
+      <entry key="MS500" value="3.3533262451972087E-10" />
+      <entry key="S2" value="0.007235519812741312" />
+      <entry key="S5" value="0.23499647991871958" />
+      <entry key="S10" value="0.9164542033284133" />
+      <entry key="S30" value="3.0969926028893338" />
+      <entry key="S60" value="4.5791355782304635" />
+      <entry key="M2" value="6.450985286866967" />
+      <entry key="M5" value="18.316495173631733" />
+      <entry key="M10" value="45.470524568310054" />
+      <entry key="M15" value="70.9465035932497" />
+      <entry key="M30" value="126.60081739392162" />
+      <entry key="H1" value="192.0410430065749" />
+      <entry key="H2" value="284.65696078220515" />
+      <entry key="H4" value="408.0335946446416" />
+      <entry key="D1" value="856.7887302374431" />
+      <entry key="W1" value="1118.726589460152" />
     </decayedCancelled>
     <decayedSelected>
-      <entry key="MS100" value="1.4671371155222873E-292" />
-      <entry key="MS500" value="4.366183952393273E-59" />
-      <entry key="S2" value="3.46827694780953E-15" />
-      <entry key="S5" value="2.4186033268622736E-6" />
-      <entry key="S10" value="0.002187718018090367" />
-      <entry key="S30" value="0.20582607059185165" />
-      <entry key="S60" value="0.6421202460569023" />
-      <entry key="M2" value="1.157554077518643" />
-      <entry key="M5" value="1.9304077420893533" />
-      <entry key="M10" value="3.6571326952718026" />
-      <entry key="M15" value="6.28185138825695" />
-      <entry key="M30" value="17.53247522231126" />
-      <entry key="H1" value="42.14300290812849" />
-      <entry key="H2" value="74.39412947561118" />
-      <entry key="H4" value="107.33755651797581" />
-      <entry key="D1" value="244.9349570406057" />
-      <entry key="W1" value="326.2236270605692" />
+      <entry key="MS100" value="1.0000025696441208" />
+      <entry key="MS500" value="1.0762034433797796" />
+      <entry key="S2" value="1.5258488575337035" />
+      <entry key="S5" value="1.84046992449038" />
+      <entry key="S10" value="2.2448770795115616" />
+      <entry key="S30" value="3.0920172950983895" />
+      <entry key="S60" value="3.4864785944708503" />
+      <entry key="M2" value="3.930275499143315" />
+      <entry key="M5" value="8.648387026325246" />
+      <entry key="M10" value="21.691909211966077" />
+      <entry key="M15" value="34.25196625271999" />
+      <entry key="M30" value="60.22661018176063" />
+      <entry key="H1" value="87.58526334668913" />
+      <entry key="H2" value="123.18185971832047" />
+      <entry key="H4" value="169.5766698509329" />
+      <entry key="D1" value="340.1462986819241" />
+      <entry key="W1" value="440.612659907007" />
     </decayedSelected>
     <decayedShown>
-      <entry key="MS100" value="1.5743131684912253" />
-      <entry key="MS500" value="3.9246788889786526" />
-      <entry key="S2" value="5.34291765305709" />
-      <entry key="S5" value="5.723330921834825" />
-      <entry key="S10" value="5.871580350728248" />
-      <entry key="S30" value="7.4019360360391735" />
-      <entry key="S60" value="10.882895800784528" />
-      <entry key="M2" value="15.159647624546967" />
-      <entry key="M5" value="20.319860214898824" />
-      <entry key="M10" value="27.332347479576914" />
-      <entry key="M15" value="36.71170616160187" />
-      <entry key="M30" value="76.08098189404355" />
-      <entry key="H1" value="163.41101863268355" />
-      <entry key="H2" value="279.6381425072937" />
-      <entry key="H4" value="399.2747583694911" />
-      <entry key="D1" value="895.8398849583588" />
-      <entry key="W1" value="1188.1229265375441" />
+      <entry key="MS100" value="0.013139027271639485" />
+      <entry key="MS500" value="0.4495247597428061" />
+      <entry key="S2" value="1.2255542679831297" />
+      <entry key="S5" value="1.9026974850979226" />
+      <entry key="S10" value="3.0144569361974987" />
+      <entry key="S30" value="6.068197381498858" />
+      <entry key="S60" value="7.981268312003433" />
+      <entry key="M2" value="10.327934356687575" />
+      <entry key="M5" value="26.916904413719067" />
+      <entry key="M10" value="67.10077192839582" />
+      <entry key="M15" value="105.13190371798304" />
+      <entry key="M30" value="186.76667660059496" />
+      <entry key="H1" value="279.58029071281766" />
+      <entry key="H2" value="407.8029782844994" />
+      <entry key="H4" value="577.5823508647029" />
+      <entry key="D1" value="1196.9247273089136" />
+      <entry key="W1" value="1559.3373464034896" />
     </decayedShown>
   </component>
   <component name="ProjectColorInfo">{
@@ -97,11 +101,12 @@
     "JUnit.IdentityTest.executor": "Run",
     "JUnit.IdentityTest.invalidNameIsRejected.executor": "Run",
     "JUnit.IdentityTest.savedIdentityLoadsBackTheSameKey.executor": "Run",
+    "JUnit.RelayServerTest.sendOfflineMessageForNoCertUser.executor": "Run",
     "ModuleVcsDetector.initialDetectionPerformed": "true",
     "RunOnceActivity.ShowReadmeOnStart": "true",
     "RunOnceActivity.git.unshallow": "true",
     "RunOnceActivity.typescript.service.memoryLimit.init": "true",
-    "git-widget-placeholder": "Merging fix/direct-messaging-with-group-mode",
+    "git-widget-placeholder": "feature/offline-messages",
     "kotlin-language-version-configured": "true",
     "last_opened_file_path": "C:/Users/Nicu/Documents/GitHub/E2EE-Chat/CHAT_e2ee",
     "node.js.detected.package.eslint": "true",
@@ -111,7 +116,7 @@
     "nodejs_package_manager_path": "npm"
   }
 }]]></component>
-  <component name="RunManager" selected="JUnit.IdentityTest.savedIdentityLoadsBackTheSameKey">
+  <component name="RunManager" selected="JUnit.RelayServerTest.sendOfflineMessageForNoCertUser">
     <configuration name="App" type="Application" factoryName="Application">
       <option name="MAIN_CLASS_NAME" value="org.example.App" />
       <module name="CHAT_e2ee" />
@@ -151,13 +156,31 @@
         <option name="Make" enabled="true" />
       </method>
     </configuration>
+    <configuration name="RelayServerTest.sendOfflineMessageForNoCertUser" type="JUnit" factoryName="JUnit" temporary="true" nameIsGenerated="true">
+      <module name="CHAT_e2ee" />
+      <extension name="coverage">
+        <pattern>
+          <option name="PATTERN" value="org.example.*" />
+          <option name="ENABLED" value="true" />
+        </pattern>
+      </extension>
+      <option name="PACKAGE_NAME" value="org.example" />
+      <option name="MAIN_CLASS_NAME" value="org.example.RelayServerTest" />
+      <option name="METHOD_NAME" value="sendOfflineMessageForNoCertUser" />
+      <option name="TEST_OBJECT" value="method" />
+      <method v="2">
+        <option name="Make" enabled="true" />
+      </method>
+    </configuration>
     <list>
       <item itemvalue="Application.App" />
+      <item itemvalue="JUnit.RelayServerTest.sendOfflineMessageForNoCertUser" />
       <item itemvalue="JUnit.IdentityTest.invalidNameIsRejected" />
       <item itemvalue="JUnit.IdentityTest.savedIdentityLoadsBackTheSameKey" />
     </list>
     <recent_temporary>
       <list>
+        <item itemvalue="JUnit.RelayServerTest.sendOfflineMessageForNoCertUser" />
         <item itemvalue="JUnit.IdentityTest.savedIdentityLoadsBackTheSameKey" />
         <item itemvalue="JUnit.IdentityTest.invalidNameIsRejected" />
       </list>

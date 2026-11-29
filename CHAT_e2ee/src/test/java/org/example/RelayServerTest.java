@@ -1,17 +1,20 @@
 package org.example;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNull;
-
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
 import java.io.PrintWriter;
 import java.net.Socket;
+import java.net.SocketTimeoutException;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import org.junit.jupiter.api.Test;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+
+import static org.junit.jupiter.api.Assertions.*;
 
 class RelayServerTest {
+
+
 
     @Test
     void registersPeersRelaysMessagesAndNotifiesOnDisconnect() throws Exception {
@@ -52,7 +55,35 @@ class RelayServerTest {
             assertNull(reader(client).readLine());
         }
     }
+    @Test
+    void sendOfflineMessageForNoCertUser() throws Exception
+    {
+        try(RelayServerTestSupport.RunningRelay relay = RelayServerTestSupport.start())
+        {
+            Socket ana = connect(relay.port());
+            ana.setSoTimeout(3_000);
+            BufferedReader anaIn = reader(ana);
+            PrintWriter anaOut = writer(ana);
+            sendHello(anaOut, "ana");
 
+            String cipherText = Base64.getEncoder().encodeToString(new byte[32]);
+
+            anaOut.println("OFF\tana\tdan\t"+cipherText);
+
+            anaOut.println("GETCERT\tdan");
+            assertEquals("NOCERT\tdan", anaIn.readLine());
+
+            try(Socket dan = connect(relay.port()))
+            {
+                dan.setSoTimeout(3_000);
+                BufferedReader danIn = reader(dan);
+                sendHello(writer(dan), "dan");
+                assertEquals("PEER\tana", danIn.readLine());
+                assertThrows(SocketTimeoutException.class, danIn::readLine);
+            }
+        }
+
+    }
     private static Socket connect(int port) throws Exception {
         return new Socket("127.0.0.1", port);
     }
