@@ -4,6 +4,7 @@ import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.io.PrintWriter;
+import java.net.IDN;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.net.SocketException;
@@ -92,31 +93,19 @@ public final class RelayServer implements AutoCloseable {
                         System.out.println("[RELEU] pachet HS retransmis; " + handshakeMessage.length + " octeti");
                     }
                 } else if ("MSG".equals(header[0])) {
-                    String[] packet = fields(line, 4);
+                    String[] packet = line.split("\\t", -1);
+                    if (packet.length != 4 && packet.length != 5) throw new IOException("Pachet MSG invalid");
                     if (!id.equals(packet[1])) throw new IOException("Expeditor MSG nevalid");
                     if (id.equals(packet[2])) continue;
 
-                    byte[] ciphertext = Base64.getDecoder().decode(packet[3]);
+                    byte[] ciphertext = Base64.getDecoder().decode(packet[packet.length - 1]);
                     if (ciphertext.length < 16 || ciphertext.length > 65_535) continue;
                     Peer recipient = peers.get(packet[2]);
                     if (recipient != null) {
                         recipient.send(line);
                         System.out.println("[RELEU] pachet criptat retransmis; " + ciphertext.length + " octeti");
                     }
-                } else if ("GMSG".equals(header[0])) {
-                String[] packet = fields(line, 5);
-                if (!id.equals(packet[1])) throw new IOException("Expeditor GMSG nevalid");
-                if (id.equals(packet[2])) continue;
-
-                byte[] ciphertext = Base64.getDecoder().decode(packet[4]);
-                if (ciphertext.length < 16 || ciphertext.length > 65_535) continue;
-                Peer recipient = peers.get(packet[2]);
-                if (recipient != null) {
-                    recipient.send(line);
-                    System.out.println("[RELEU] pachet de grup retransmis; " + ciphertext.length + " octeti");
-                }
-            }
-                else if("JOIN".equals(header[0]))
+                }else if("JOIN".equals(header[0]))
                 {
                     handleJoin(id, fields(line, 2)[1]);
                 }
@@ -170,20 +159,15 @@ public final class RelayServer implements AutoCloseable {
 
         Set<String> membri = groups.computeIfAbsent(group, g -> ConcurrentHashMap.newKeySet());
         if (!membri.add(id)) {
-            return;                          // era deja in grup: fara notificari duble
+            return;
         }
 
         Peer nou = peers.get(id);
         for (String membru : membri) {
-            if (membru.equals(id)) continue; // pe el insusi il sarim
-
-            Peer old = peers.get(membru);
-            if (old != null) {
-                old.send("MEMBER\t" + group + "\t" + id);   // vechiului: a intrat <id>
-            }
-            if (nou != null) {
-                nou.send("MEMBER\t" + group + "\t" + membru); // noului: <membru> era deja aici
-            }
+            if (membru.equals(id)) continue;
+            Peer vechi = peers.get(membru);
+            if (vechi != null) vechi.send("MEMBER\t" + group + "\t" + id);
+            if (nou != null) nou.send("MEMBER\t" + group + "\t" + membru);
         }
         System.out.println("[RELEU] " + id + " a intrat in grupul " + group);
     }

@@ -37,7 +37,6 @@ public final class ChatClient {
     private final int port;
     private final String id;
     private final Map<String, PeerSession> sessions = new ConcurrentHashMap<>();
-    private record PendingMessage(String group, byte[] plaintext) {}
     private final Map<String, Set<String>> groupMembers =new ConcurrentHashMap<>();
     private volatile String currentGroup;
     private final Object writeLock = new Object();
@@ -45,7 +44,7 @@ public final class ChatClient {
     private DHState noiseIdentity;
     private PublicKey authorityPublicKey;
     private byte[] identityCertificatePayload;
-
+    private record PendingMessage(String group, byte[] plaintext) {}
     public ChatClient(String name, String host, int port) {
         this.name = name;
         this.host = host;
@@ -79,24 +78,50 @@ public final class ChatClient {
 
             String text;
             while ((text = console.readLine()) != null && !"/quit".equalsIgnoreCase(text)) {
-                if(text.startsWith("/join "))
-                {
+                if (text.startsWith("/join ")) {
                     String group = text.substring("/join ".length()).trim();
-                    if (!group.matches("[A-Za-z0-9_]{1,32}")) { System.out.println("GRUP invalid"); continue; }
+                    if (!group.matches("[A-Za-z0-9_]{1,32}")) {
+                        System.out.println("Folosire: /join <grup>");
+                        continue;
+                    }
                     send("JOIN\t" + group);
                     currentGroup = group;
+                    System.out.println("Ai intrat in grupul " + group + ".");
+                    continue;
                 }
-                else if(text.startsWith("/leave "))
-                {
+                if (text.startsWith("/msg ")) {
+                    String[] parts = text.split(" ", 3);          // ["/msg", "Ana", "salut ce faci"]
+                    if (parts.length < 3 || !parts[1].matches("[A-Za-z0-9_]{1,32}") || parts[2].isBlank()) {
+                        System.out.println("Folosire: /msg <nume> <text>");
+                        continue;
+                    }
+                    String to = parts[1];
+                    if (to.equals(id)) {
+                        System.out.println("Nu iti poti trimite mesaj tie insuti.");
+                        continue;
+                    }
+                    PeerSession s = sessions.get(to);
+                    if (s == null || !sendChatMessage(to, s, null, parts[2])) {
+                        System.out.println("Nu exista o sesiune verificata cu " + to + ".");
+                    }
+                    continue;
+                }
+                if (text.startsWith("/leave ")) {
                     String group = text.substring("/leave ".length()).trim();
-                    if (!group.matches("[A-Za-z0-9_]{1,32}")) { System.out.println("GRUP invalid"); continue; }
+                    if (!group.matches("[A-Za-z0-9_]{1,32}")) {
+                        System.out.println("Folosire: /leave <grup>");
+                        continue;
+                    }
                     send("LEAVE\t" + group);
                     groupMembers.remove(group);
-                    if(group.equals(currentGroup))
-                        currentGroup = null;
+                    if (group.equals(currentGroup)) currentGroup = null;
+                    System.out.println("Ai iesit din grupul " + group + ".");
+                    continue;
                 }
-                else
-                {
+
+                if (currentGroup == null) {
+                    System.out.println("Nu esti intr-un grup. Foloseste /join <grup> sau /msg <nume> <text>.");
+                } else {
                     sendToGroup(text);
                 }
             }
@@ -106,22 +131,32 @@ public final class ChatClient {
         System.out.println("Client inchis.");
     }
 
+    private void sendToPeers(String text) {
+        boolean sent = false;
+        for (Map.Entry<String, PeerSession> entry : sessions.entrySet()) {
+            if (sendChatMessage(entry.getKey(), entry.getValue(), null, text)) sent = true;
+        }
+        if (!sent) {
+            System.out.println("Nu exista un interlocutor cu certificat valid al autoritatii.");
+        }
+    }
+
     private void sendToGroup(String text) {
         String group = currentGroup;
-        if(group==null)
-        {
-            System.out.println("Intra in grup mai intai: /join <nume>");
+        if (group == null) {
+            System.out.println("Nu esti intr-un grup. Foloseste /join <grup>.");
             return;
         }
-        var members = groupMembers.get(group);
-        if(members==null || members.isEmpty()) {
-            System.out.println("Nu e nima pe grup");
+        Set<String> members = groupMembers.get(group);
+        if (members == null || members.isEmpty()) {
+            System.out.println("Grupul " + group + " nu are alti membri conectati.");
             return;
         }
         boolean sent = false;
         for (String membru : members) {
+            if (id.equals(membru)) continue;
             PeerSession s = sessions.get(membru);
-            if (s != null && sendChatMessage(membru, s,group, text)) {
+            if (s != null && sendChatMessage(membru, s, group, text)) {
                 sent = true;
             }
         }
@@ -139,7 +174,7 @@ public final class ChatClient {
                     handlePeer(fields[1]);
                 } else if (fields.length == 4 && "HS".equals(fields[0])) {
                     handleHandshake(fields);
-                } else if (fields.length == 5 && "MSG".equals(fields[0])) {
+                } else if ((fields.length == 4 || fields.length == 5) && "MSG".equals(fields[0])) {
                     handleMessage(fields);
                 } else if (fields.length == 2 && "LEFT".equals(fields[0])) {
                     destroySession(sessions.remove(fields[1]));
@@ -303,7 +338,7 @@ public final class ChatClient {
         return handshake;
     }
 
-    private boolean sendChatMessage(String peerId, PeerSession session, String group, String text) {
+    private boolean sendChatMessage(String peerId, PeerSession session,String group, String text) {
         synchronized (session) {
             if (!session.trusted || session.transport == null) {
                 return false;
@@ -334,8 +369,12 @@ public final class ChatClient {
         byte[] ciphertext = new byte[plaintext.length + macLength];
         int ciphertextLength = session.transport.getSender().encryptWithAd(
                 ad, plaintext, 0, ciphertext, 0, plaintext.length);
-        send("MSG\t" + id + "\t" + peerId + "\t"+group+"\t"
-                + B64.encodeToString(Arrays.copyOf(ciphertext, ciphertextLength)));
+        String encodedCiphertext = B64.encodeToString(Arrays.copyOf(ciphertext, ciphertextLength));
+        if (group == null) {
+            send("MSG\t" + id + "\t" + peerId + "\t" + encodedCiphertext);
+        } else {
+            send("MSG\t" + id + "\t" + peerId + "\t" + group + "\t" + encodedCiphertext);
+        }
         session.messagesSinceRekey++;
 
         if (session.messagesSinceRekey >= REKEY_AFTER_MESSAGES && id.compareTo(peerId) < 0) {
@@ -356,7 +395,7 @@ public final class ChatClient {
     private void flushQueuedMessages(String peerId, PeerSession session) throws Exception {
         while (session.trusted && session.handshake == null && !session.pendingMessages.isEmpty()) {
             PendingMessage m = session.pendingMessages.remove();
-            sendEncrypted(peerId, session, m.plaintext(), m.group());
+            sendEncrypted(peerId, session, m.plaintext, m.group());
         }
     }
 
@@ -366,13 +405,22 @@ public final class ChatClient {
             System.out.println("[EROARE] Mesajul este destinat altui client.");
             return;
         }
+        String group = fields.length == 5 ? fields[3] : null;
+        if (group != null) {
+            Set<String> membri = groupMembers.get(group);
+            if (membri == null || !membri.contains(peerId)) {
+                System.out.println("[EROARE] " + peerId + " nu e membru al grupului " + group + "; mesaj respins.");
+                return;
+            }
+        }
+        String encodedCiphertext = fields[fields.length - 1];
         PeerSession session = sessions.get(peerId);
         if (session == null) {
             System.out.println("[EROARE] Mesaj primit fara sesiune Noise de la " + peerId + ".");
             return;
         }
         try {
-            byte[] ciphertext = B64D.decode(fields[4]);
+            byte[] ciphertext = B64D.decode(encodedCiphertext);
             if (ciphertext.length < 16 || ciphertext.length > MAX_CIPHERTEXT_LENGTH) {
                 throw new IOException("Dimensiune invalida pentru pachetul criptat.");
             }
@@ -381,10 +429,10 @@ public final class ChatClient {
                     throw new IOException("Sesiunea nu este verificata sau este in curs de rotire.");
                 }
                 byte[] plaintext = new byte[ciphertext.length];
-                String group = fields[3];
                 int plaintextLength = session.transport.getReceiver().decryptWithAd(
                         messageAd(peerId, id, group), ciphertext, 0, plaintext, 0, ciphertext.length);
-                System.out.println(new String(plaintext, 0, plaintextLength, StandardCharsets.UTF_8));
+                String prefix = group == null?"[privat] " : "[" + group + "] ";
+                System.out.println(prefix+new String(plaintext, 0, plaintextLength, StandardCharsets.UTF_8));
                 session.messagesSinceRekey++;
                 if (session.messagesSinceRekey >= REKEY_AFTER_MESSAGES && id.compareTo(peerId) < 0) {
                     beginRekey(peerId, session);
@@ -396,8 +444,10 @@ public final class ChatClient {
         }
     }
 
-    private static byte[] messageAd(String from, String to, String group) {
-        return ("CHAT_e2ee_MSG_v1\t" + from + "\t" + to+"\t"+ group).getBytes(StandardCharsets.UTF_8);
+    private static byte[] messageAd(String from, String to, String currentGroup) {
+        String group = currentGroup == null ? "" : currentGroup;
+        return ("CHAT_e2ee_MSG_v1\t" + from + "\t" + to + "\t" + group)
+                .getBytes(StandardCharsets.UTF_8);
     }
 
     private void send(String line) {
