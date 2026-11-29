@@ -78,33 +78,25 @@ public final class ChatClient {
 
             String text;
             while ((text = console.readLine()) != null && !"/quit".equalsIgnoreCase(text)) {
-                if(text.startsWith("/join"))
+                if(text.startsWith("/join "))
                 {
                     String group = text.substring("/join ".length()).trim();
-                    if (!group.matches("[A-Za-z0-9_]{1,32}")) throw new IOException("GRUP invalid");
+                    if (!group.matches("[A-Za-z0-9_]{1,32}")) { System.out.println("GRUP invalid"); continue; }
                     send("JOIN\t" + group);
                     currentGroup = group;
                 }
                 else if(text.startsWith("/leave "))
                 {
                     String group = text.substring("/leave ".length()).trim();
+                    if (!group.matches("[A-Za-z0-9_]{1,32}")) { System.out.println("GRUP invalid"); continue; }
                     send("LEAVE\t" + group);
                     groupMembers.remove(group);
-                    if(group.matches(currentGroup))
+                    if(group.equals(currentGroup))
                         currentGroup = null;
                 }
                 else
                 {
                     sendToGroup(text);
-                }
-                boolean sent = false;
-                for (Map.Entry<String, PeerSession> entry : sessions.entrySet()) {
-                    if (sendChatMessage(entry.getKey(), entry.getValue(), text)) {
-                        sent = true;
-                    }
-                }
-                if (!sent) {
-                    System.out.println("Nu exista un interlocutor cu certificat valid al autoritatii.");
                 }
             }
         }
@@ -115,10 +107,15 @@ public final class ChatClient {
 
     private void sendToGroup(String text) {
         String _new_currentGroup = currentGroup;
-        if(_new_currentGroup==null)
-            send("Intra in grup mai intai");
-        if(groupMembers.get(_new_currentGroup)==null)
-            send("Nu e nima pe grup");
+        var members = groupMembers.get(_new_currentGroup);
+        if(_new_currentGroup==null) {
+            System.out.println("Intra in grup mai intai");
+            return;
+        }
+        if(groupMembers.get(_new_currentGroup)==null) {
+            System.out.println("Nu e nima pe grup");
+            return;
+        }
         for(String membru: groupMembers.get(_new_currentGroup))
         {
             PeerSession s = sessions.get(membru);
@@ -126,7 +123,18 @@ public final class ChatClient {
                 sendChatMessage(membru, s, text);
             else {
                 System.out.println("handshake not finished");
+                return;
             }
+        }
+        boolean sent = false;
+        for (String membru : members) {
+            PeerSession s = sessions.get(membru);
+            if (s != null && sendChatMessage(membru, s, text)) {
+                sent = true;
+            }
+        }
+        if (!sent) {
+            System.out.println("Nu ai cui sa trimiti: handshake-ul cu membrii grupului nu e terminat.");
         }
     }
 
@@ -139,7 +147,7 @@ public final class ChatClient {
                     handlePeer(fields[1]);
                 } else if (fields.length == 4 && "HS".equals(fields[0])) {
                     handleHandshake(fields);
-                } else if (fields.length == 4 && "MSG".equals(fields[0])) {
+                } else if (fields.length == 5 && "MSG".equals(fields[0])) {
                     handleMessage(fields);
                 } else if (fields.length == 2 && "LEFT".equals(fields[0])) {
                     destroySession(sessions.remove(fields[1]));
@@ -372,7 +380,7 @@ public final class ChatClient {
             return;
         }
         try {
-            byte[] ciphertext = B64D.decode(fields[3]);
+            byte[] ciphertext = B64D.decode(fields[4]);
             if (ciphertext.length < 16 || ciphertext.length > MAX_CIPHERTEXT_LENGTH) {
                 throw new IOException("Dimensiune invalida pentru pachetul criptat.");
             }
