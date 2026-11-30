@@ -15,12 +15,10 @@ The PowerShell build script compiles the Java sources on startup when needed. It
 Open **three PowerShell terminals**. In each terminal, change to the project directory and set `JAVA_HOME` and `Path`:
 
 ```powershell
-Set-Location 'C:\path\to\E2EE-Chat\CHAT_e2ee'
-$env:JAVA_HOME = 'C:\Users\Nicu\.jdks\openjdk-21.0.2'
+Set-Location '<path-to-cloned-repository>\CHAT_e2ee'
+$env:JAVA_HOME = '<path-to-JDK-21>'
 $env:Path = "$env:JAVA_HOME\bin;$env:Path"
 ```
-
-Replace `C:\path\to\E2EE-Chat` with the location where you cloned or extracted the repository.
 
 Run the following command in each terminal:
 
@@ -45,6 +43,43 @@ Run the following command in each terminal:
 The first client run initializes the local identity authority if one does not already exist and issues Ana's identity certificate. The second run issues Dan's certificate from the same authority. Identity files are stored under `%USERPROFILE%\.chat_tofu`; keep the authority's private key safe and do not delete or replace it once identities have been issued.
 
 Use `.\chat.ps1 run <name>` to start a client, replacing `<name>` with the client's chosen name, such as `ana` or `dan`.
+
+## Run with Docker
+
+Open PowerShell, change to the Java project directory, and set `JAVA_HOME` and `Path`:
+
+```powershell
+Set-Location '.\CHAT_e2ee'
+$env:JAVA_HOME = '<path-to-JDK-21>'
+$env:Path = "$env:JAVA_HOME\bin;$env:Path"
+```
+
+Build and start the relay and clients:
+
+```powershell
+docker compose build
+docker compose up -d
+```
+
+Open each Docker client in a separate terminal:
+
+**Terminal 1 — Ana**
+
+```powershell
+docker attach chat-ana
+```
+
+**Terminal 2 — Dan**
+
+```powershell
+docker attach chat-dan
+```
+
+**Terminal 3 — relay logs**
+
+```powershell
+docker compose logs -f relay
+```
 
 ## Using the chat
 
