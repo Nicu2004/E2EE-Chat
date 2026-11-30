@@ -1,0 +1,51 @@
+services:
+  authority:
+    build: .
+    image: e2ee-chat
+    entrypoint: ["sh", "-c"]
+    command:
+      - >
+        java -cp "/app/classes:/app/lib/*" org.example.App authority-init 2>/dev/null || true;
+        for n in Ana Dan Ion; do java -cp "/app/classes:/app/lib/*" org.example.App authority-issue $$n; done
+    volumes:
+      - keys:/root/.chat_tofu
+
+  relay:
+    image: e2ee-chat
+    pull_policy: never
+    container_name: chat-relay
+    command: ["server", "8765"]
+    depends_on:
+      authority:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "bash", "-c", "</dev/tcp/127.0.0.1/8765"]
+      interval: 2s
+      retries: 15
+
+  ana:
+    image: e2ee-chat
+    container_name: chat-ana
+    command: ["client", "Ana", "relay", "8765"]
+    stdin_open: true
+    tty: true
+    volumes:
+      - keys:/root/.chat_tofu
+    depends_on:
+      relay:
+        condition: service_healthy
+
+  dan:
+    image: e2ee-chat
+    container_name: chat-dan
+    command: ["client", "Dan", "relay", "8765"]
+    stdin_open: true
+    tty: true
+    volumes:
+      - keys:/root/.chat_tofu
+    depends_on:
+      relay:
+        condition: service_healthy
+
+volumes:
+  keys:

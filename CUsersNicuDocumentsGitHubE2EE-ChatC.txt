@@ -1,0 +1,12 @@
+C:\Users\Nicu\Documents\GitHub\E2EE-Chat\CHAT_e2ee
+$env:JAVA_HOME = "C:\Users\Nicu\.jdks\openjdk-21.0.2"
+$env:Path = "$env:JAVA_HOME\bin;$env:Path" 
+
+
+
+docker compose build
+docker compose up -d
+
+docker attach chat-ana            # terminalul 1 - Ana
+docker attach chat-dan            # terminalul 2 -  Dan
+docker compose logs -f relay      # terminalul 3 - Server Side
